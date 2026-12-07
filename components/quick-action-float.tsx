@@ -17,12 +17,14 @@ import {
     loadApiConfigs,
     loadBindingConfig,
     loadWorldBooks,
+    saveApiConfigs,
     saveBindingConfig,
     setCharacterBinding,
 } from "@/lib/settings-storage";
 import type { ApiConfig, BindingConfig, BindingSlot, WorldBookConfig } from "@/lib/settings-types";
 import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
+import { fetchApiModels } from "@/lib/api-models";
 
 type QuickScope = "global" | "character";
 type FloatingPosition = { left: number; top: number };
@@ -62,6 +64,9 @@ export function QuickActionFloat() {
     const [selectedCharId, setSelectedCharId] = useState("");
     const [config, setConfig] = useState<BindingConfig>(EMPTY_BINDING_CONFIG);
     const [apiConfigs, setApiConfigs] = useState<ApiConfig[]>([]);
+    const [modelLists, setModelLists] = useState<Record<string, string[]>>({});
+    const [modelLoading, setModelLoading] = useState<Record<string, boolean>>({});
+    const [modelMessages, setModelMessages] = useState<Record<string, string>>({});
     const [worldBooks, setWorldBooks] = useState<WorldBookConfig[]>([]);
     const [characters, setCharacters] = useState<Character[]>([]);
     const [floatingPosition, setFloatingPosition] = useState<FloatingPosition | null>(null);
@@ -208,6 +213,34 @@ export function QuickActionFloat() {
     const selectedWorldBookIds = currentSlot.worldBookIds || [];
     const selectedWorldBookNames = selectedWorldBookIds.map(id => itemName(worldBooks, id)).filter(Boolean);
     const inheritedApiName = scope === "character" ? itemName(apiConfigs, config.globalDefaults.apiConfigId) : "";
+    const activeApiId = currentSlot.apiConfigId || (scope === "character" ? config.globalDefaults.apiConfigId : undefined);
+    const activeApi = apiConfigs.find(api => api.id === activeApiId);
+    const availableModels = activeApi
+        ? Array.from(new Set([activeApi.defaultModel, ...(modelLists[activeApi.id] || [])].filter(Boolean)))
+        : [];
+
+    async function pullModels(api: ApiConfig) {
+        setModelLoading(prev => ({ ...prev, [api.id]: true }));
+        setModelMessages(prev => ({ ...prev, [api.id]: "" }));
+        try {
+            const models = await fetchApiModels(api);
+            setModelLists(prev => ({ ...prev, [api.id]: models }));
+            setModelMessages(prev => ({ ...prev, [api.id]: models.length ? `已拉取 ${models.length} 个模型` : "站点返回的模型列表为空" }));
+        } catch (error) {
+            setModelMessages(prev => ({ ...prev, [api.id]: error instanceof Error ? error.message : "模型拉取失败，请重试" }));
+        } finally {
+            setModelLoading(prev => ({ ...prev, [api.id]: false }));
+        }
+    }
+
+    function switchModel(apiId: string, defaultModel: string) {
+        if (!defaultModel) return;
+        // Read fresh configs so changing a model preserves edits made elsewhere.
+        const next = loadApiConfigs().map(api => api.id === apiId ? { ...api, defaultModel } : api);
+        saveApiConfigs(next);
+        setApiConfigs(next);
+        setModelMessages(prev => ({ ...prev, [apiId]: `已切换为 ${defaultModel}` }));
+    }
     const inheritedWorldBookNames = scope === "character"
         ? (config.globalDefaults.worldBookIds || []).map(id => itemName(worldBooks, id)).filter(Boolean)
         : [];
@@ -545,6 +578,30 @@ export function QuickActionFloat() {
                                 ))}
                             </div>
                         </section>
+
+                        {activeApi && (
+                            <section className="quick-action-section" data-disabled={characterDisabled ? "" : undefined}>
+                                <div className="quick-action-section-heading">
+                                    <span>模型</span>
+                                    <button type="button" className="quick-action-clear-btn"
+                                        disabled={characterDisabled || modelLoading[activeApi.id]}
+                                        onClick={() => void pullModels(activeApi)}>
+                                        {modelLoading[activeApi.id] ? "拉取中…" : "拉取模型"}
+                                    </button>
+                                </div>
+                                <div className="quick-action-select-shell">
+                                    <select aria-label="当前 API 默认模型" value={activeApi.defaultModel || ""}
+                                        disabled={characterDisabled || availableModels.length === 0}
+                                        onChange={event => switchModel(activeApi.id, event.target.value)}>
+                                        {!activeApi.defaultModel && <option value="">请选择模型</option>}
+                                        {availableModels.map(model => <option key={model} value={model}>{model}</option>)}
+                                    </select>
+                                    <ChevronDown size={16} />
+                                </div>
+                                <div className="quick-action-empty">使用「{activeApi.name || activeApi.provider}」的聊天将在下次请求时一起切换。</div>
+                                {modelMessages[activeApi.id] && <div className="quick-action-empty" role="status">{modelMessages[activeApi.id]}</div>}
+                            </section>
+                        )}
 
                         <section className="quick-action-section" data-disabled={characterDisabled ? "" : undefined}>
                             <div className="quick-action-section-heading">

@@ -9,7 +9,8 @@ import { generateEmbedding, isEmbeddingModelName } from "@/lib/memory-embedding"
 import { ConfirmDialog } from "@/components/ui/modal";
 import { Toggle, Input } from "@/components/ui/form";
 import { Alert } from "@/components/ui/feedback";
-import { determineBaseUrl, simpleLLMCall } from "@/lib/api-helpers";
+import { simpleLLMCall } from "@/lib/api-helpers";
+import { fetchApiModels } from "@/lib/api-models";
 
 const DEFAULT_CONFIGS: ApiConfig[] = [
     {
@@ -108,49 +109,12 @@ export function ApiSettings() {
         setTestResult(newTestResults);
     };
 
-    // Use unified determineBaseUrl from api-helpers
-
     const fetchModels = async (config: ApiConfig) => {
         setIsFetching(prev => ({ ...prev, [config.id]: true }));
         setTestResult(prev => ({ ...prev, [config.id]: { success: false, message: "" } }));
 
         try {
-            const baseUrl = determineBaseUrl(config);
-            if (!baseUrl) throw new Error("缺少 Base URL");
-            if (!config.apiKey) throw new Error("缺少 API Key");
-
-            // Gemini 原生协议（/v1beta）：URL 用 ?key= 鉴权，响应是 { models: [{ name }] }
-            // OpenAI 兼容（/v1）：Authorization: Bearer + 响应是 { data: [{ id }] }
-            const isGoogleNative = config.provider === "Google";
-            // 用户常把完整端点填进 Base URL（如 .../v1/embeddings、.../v1/chat/completions），
-            // 拼 /models 前剥掉这类端点后缀；已以 /models 结尾则原样使用。
-            const modelsBase = baseUrl
-                .replace(/\/$/, "")
-                .replace(/\/(chat\/completions|completions|embeddings|messages)$/i, "");
-            const modelsUrl = /\/models$/i.test(modelsBase) ? modelsBase : `${modelsBase}/models`;
-            const url = isGoogleNative
-                ? `${modelsUrl}?key=${encodeURIComponent(config.apiKey)}`
-                : modelsUrl;
-            const headers: Record<string, string> = { "Content-Type": "application/json" };
-            if (!isGoogleNative) headers["Authorization"] = `Bearer ${config.apiKey}`;
-
-            const response = await fetch(url, { method: "GET", headers });
-
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => ({}));
-                throw new Error(errorData.error?.message || `HTTP error! status: ${response.status}`);
-            }
-
-            const data = await response.json();
-            let modelNames: string[] = [];
-            if (isGoogleNative && Array.isArray(data?.models)) {
-                // Gemini 原生：name 可能是 "models/gemini-2.5-pro" 或纯名字
-                modelNames = data.models.map((m: { name: string }) => (m.name || "").replace(/^models\//, ""));
-            } else if (Array.isArray(data?.data)) {
-                modelNames = data.data.map((m: { id: string }) => m.id);
-            } else {
-                throw new Error("返回数据格式不符合预期");
-            }
+            const modelNames = await fetchApiModels(config);
             setFetchedModels(prev => ({ ...prev, [config.id]: modelNames }));
             setTestResult(prev => ({ ...prev, [config.id]: { success: true, message: `成功获取 ${modelNames.length} 个模型` } }));
         } catch (error: unknown) {
