@@ -564,44 +564,44 @@ export function QuickActionFloat() {
                                 {apiConfigs.length === 0 ? (
                                     <div className="quick-action-empty">暂无 API 配置</div>
                                 ) : apiConfigs.map(api => (
-                                    <button
-                                        type="button"
-                                        key={api.id}
-                                        className="quick-action-option"
-                                        data-selected={currentSlot.apiConfigId === api.id}
-                                        disabled={characterDisabled}
-                                        onClick={() => updateApiConfig(api.id)}
-                                    >
-                                        <span>{api.name || api.defaultModel || api.provider}</span>
-                                        {currentSlot.apiConfigId === api.id ? <Check size={15} /> : null}
-                                    </button>
+                                    <div key={api.id}>
+                                        <div className="quick-action-api-row">
+                                            <button
+                                                type="button"
+                                                className="quick-action-option"
+                                                data-selected={currentSlot.apiConfigId === api.id}
+                                                disabled={characterDisabled}
+                                                onClick={() => updateApiConfig(api.id)}
+                                            >
+                                                <span>{api.name || api.defaultModel || api.provider}</span>
+                                                {currentSlot.apiConfigId === api.id ? <Check size={15} /> : null}
+                                            </button>
+                                            <button type="button" className="quick-action-clear-btn"
+                                                aria-label={`拉取 ${api.name || api.provider} 的模型`}
+                                                disabled={characterDisabled || modelLoading[api.id]}
+                                                onClick={() => { updateApiConfig(api.id); void pullModels(api); }}>
+                                                {modelLoading[api.id] ? "拉取中…" : "拉取模型"}
+                                            </button>
+                                        </div>
+                                        {activeApi?.id === api.id && (
+                                            <div className="quick-action-api-models">
+                                                <div className="quick-action-select-shell">
+                                                    <select aria-label="当前 API 默认模型" value={api.defaultModel || ""}
+                                                        disabled={characterDisabled || availableModels.length === 0}
+                                                        onChange={event => switchModel(api.id, event.target.value)}>
+                                                        {!api.defaultModel && <option value="">请选择模型</option>}
+                                                        {availableModels.map(model => <option key={model} value={model}>{model}</option>)}
+                                                    </select>
+                                                    <ChevronDown size={16} />
+                                                </div>
+                                                <div className="quick-action-empty">共用此 API 配置的聊天，下次请求一起切换。</div>
+                                                {modelMessages[api.id] && <div className="quick-action-empty" role="status">{modelMessages[api.id]}</div>}
+                                            </div>
+                                        )}
+                                    </div>
                                 ))}
                             </div>
                         </section>
-
-                        {activeApi && (
-                            <section className="quick-action-section" data-disabled={characterDisabled ? "" : undefined}>
-                                <div className="quick-action-section-heading">
-                                    <span>模型</span>
-                                    <button type="button" className="quick-action-clear-btn"
-                                        disabled={characterDisabled || modelLoading[activeApi.id]}
-                                        onClick={() => void pullModels(activeApi)}>
-                                        {modelLoading[activeApi.id] ? "拉取中…" : "拉取模型"}
-                                    </button>
-                                </div>
-                                <div className="quick-action-select-shell">
-                                    <select aria-label="当前 API 默认模型" value={activeApi.defaultModel || ""}
-                                        disabled={characterDisabled || availableModels.length === 0}
-                                        onChange={event => switchModel(activeApi.id, event.target.value)}>
-                                        {!activeApi.defaultModel && <option value="">请选择模型</option>}
-                                        {availableModels.map(model => <option key={model} value={model}>{model}</option>)}
-                                    </select>
-                                    <ChevronDown size={16} />
-                                </div>
-                                <div className="quick-action-empty">使用「{activeApi.name || activeApi.provider}」的聊天将在下次请求时一起切换。</div>
-                                {modelMessages[activeApi.id] && <div className="quick-action-empty" role="status">{modelMessages[activeApi.id]}</div>}
-                            </section>
-                        )}
 
                         <section className="quick-action-section" data-disabled={characterDisabled ? "" : undefined}>
                             <div className="quick-action-section-heading">

@@ -4266,6 +4266,29 @@
   margin-top: 2px;
 }
 
+.quick-action-api-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quick-action-api-row > .quick-action-option {
+  flex: 1;
+  min-width: 0;
+}
+
+.quick-action-api-row > .quick-action-clear-btn {
+  flex-shrink: 0;
+  min-height: 42px;
+}
+
+.quick-action-api-models {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+
 /* ── 预设生成参数发送选择 ── */
 .generation-parameter-header-actions {
   display: flex;
