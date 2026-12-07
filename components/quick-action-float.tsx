@@ -25,6 +25,7 @@ import type { ApiConfig, BindingConfig, BindingSlot, WorldBookConfig } from "@/l
 import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
 import { fetchApiModels } from "@/lib/api-models";
+import { QuickImageGeneration, type ImagePromptDrafts } from "@/components/quick-image-generation";
 
 type QuickScope = "global" | "character";
 type FloatingPosition = { left: number; top: number };
@@ -79,6 +80,7 @@ export function QuickActionFloat() {
     const floatingButtonRef = useRef<HTMLButtonElement | null>(null);
     const floatingDragRef = useRef<FloatingDragState | null>(null);
     const suppressFloatingClickRef = useRef(false);
+    const imagePromptDraftsRef = useRef<ImagePromptDrafts>({});
 
     const handleClose = useCallback(() => {
         setOpen(false);
@@ -602,6 +604,8 @@ export function QuickActionFloat() {
                                 ))}
                             </div>
                         </section>
+
+                        <QuickImageGeneration draftsRef={imagePromptDraftsRef} />
 
                         <section className="quick-action-section" data-disabled={characterDisabled ? "" : undefined}>
                             <div className="quick-action-section-heading">

@@ -1948,6 +1948,27 @@
   font-weight: 650;
 }
 
+.quick-image-generation { min-width: 0; width: 100%; box-sizing: border-box; flex-shrink: 0; }
+.quick-image-generation .quick-action-select-shell { min-width: 0; }
+.quick-image-generation .quick-action-select-shell select { width: 0; }
+.quick-image-generation > summary { cursor: pointer; }
+.quick-image-generation[open] > summary { margin-bottom: 8px; }
+.quick-image-generation > .quick-action-tabs { margin-bottom: 8px; }
+.quick-image-generation input,
+.quick-image-generation textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: none;
+  border-radius: 14px;
+  background: rgba(255,255,255,0.48);
+  color: var(--c-text-title);
+  font: inherit;
+}
+.quick-image-generation textarea { resize: vertical; }
+.quick-image-generation .quick-action-empty { overflow-wrap: anywhere; }
+
 .quick-action-option-list {
   display: flex;
   flex-direction: column;
