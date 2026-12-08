@@ -669,7 +669,7 @@ function buildGeminiRequest(
             functionDeclarations: options.tools.map((tool) => ({
                 name: tool.name,
                 description: tool.description,
-                parameters: stringifyToolSchemaEnums(tool.parameters),
+                parametersJsonSchema: tool.parameters,
             })),
         }];
     }
@@ -685,10 +685,10 @@ function buildGeminiRequest(
     };
 }
 
-function compactGeminiContents(messages: LlmRequestMessage[]): Array<{ role: "user" | "model" | "tool"; parts: unknown[] }> {
-    const compacted: Array<{ role: "user" | "model" | "tool"; parts: unknown[] }> = [];
+function compactGeminiContents(messages: LlmRequestMessage[]): Array<{ role: "user" | "model"; parts: unknown[] }> {
+    const compacted: Array<{ role: "user" | "model"; parts: unknown[] }> = [];
     for (const message of messages) {
-        const role = message.role === "assistant" ? "model" : message.role === "tool" ? "tool" : "user";
+        const role = message.role === "assistant" ? "model" : "user";
         const parts = geminiParts(message);
         const last = compacted[compacted.length - 1];
         if (last && last.role === role) last.parts.push(...parts);
@@ -716,11 +716,10 @@ function geminiParts(message: LlmRequestMessage): unknown[] {
             ...(message.reasoning ? [{ thought: true, text: message.reasoning }] : []),
             ...(message.content ? [{ text: message.content }] : []),
             ...message.toolCalls.map((call) => {
-                const hasArgs = call.args && typeof call.args === "object" && Object.keys(call.args).length > 0;
                 const part: Record<string, unknown> = {
                     functionCall: {
                         name: call.name,
-                        args: hasArgs ? call.args : { noop: "1" },
+                        args: call.args,
                     },
                 };
                 if (call.thoughtSignature) part.thoughtSignature = call.thoughtSignature;
@@ -826,7 +825,7 @@ function parseGeminiResponse(data: unknown): LlmParsedResponse {
             const call: LlmToolCall = {
                 id: `gemini_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
                 name: String(item.functionCall.name ?? ""),
-                args: objectArgs(item.functionCall.args),
+                args: objectArgs(item.functionCall.args === undefined ? {} : item.functionCall.args),
             };
             // Gemini 2.5+ 把 thoughtSignature 放在和 functionCall 同一个 part 里，必须保留，下一轮请求时回传
             if (item.thoughtSignature) call.thoughtSignature = item.thoughtSignature;
@@ -931,7 +930,7 @@ function parseGeminiStreamDelta(data: unknown): LlmStreamDelta {
                 index: toolCallDeltas.length,
                 id: `gemini_${Date.now()}_${toolCallDeltas.length}`,
                 name: String(item.functionCall.name ?? ""),
-                args: objectArgs(item.functionCall.args),
+                args: objectArgs(item.functionCall.args === undefined ? {} : item.functionCall.args),
             };
             if (item.thoughtSignature) delta.thoughtSignature = item.thoughtSignature;
             toolCallDeltas.push(delta);
